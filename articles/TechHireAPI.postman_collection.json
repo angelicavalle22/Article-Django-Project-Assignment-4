@@ -1,0 +1,133 @@
+{
+  "info": {
+    "name": "TechHire Premium Job Board API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for TechHire API verification."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "job_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "POST: Get JWT Token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"premiumuser\", \"password\": \"password123\"}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/token/"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var json = pm.response.json();",
+              "if (json.access) { pm.collectionVariables.set('access_token', json.access); }",
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Got access token', function () { pm.expect(json).to.have.property('access'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET: Unauthenticated Search/Filter request",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/jobs/?search=developer&location=Remote"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "var json = pm.response.json();",
+              "if (json.results && json.results.length > 0) {",
+              "    pm.test('company_name is locked for unauthenticated users', function () { pm.expect(json.results[0].company_name).to.eql('🔒 Premium Feature'); });",
+              "    pm.test('salary_range is locked for unauthenticated users', function () { pm.expect(json.results[0].salary_range).to.eql('🔒 Premium Feature'); });",
+              "    pm.test('application_link is locked for unauthenticated users', function () { pm.expect(json.results[0].application_link).to.eql('🔒 Premium Feature'); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET: Authenticated Premium user request",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/jobs/"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "var json = pm.response.json();",
+              "if (json.results && json.results.length > 0) {",
+              "    pm.test('company_name is visible for premium users', function () { pm.expect(json.results[0].company_name).to.not.eql('🔒 Premium Feature'); });",
+              "    pm.test('salary_range is visible for premium users', function () { pm.expect(json.results[0].salary_range).to.not.eql('🔒 Premium Feature'); });",
+              "    pm.test('application_link is visible for premium users', function () { pm.expect(json.results[0].application_link).to.not.eql('🔒 Premium Feature'); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET: Single Job Detail view",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/jobs/{{job_id}}/"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200 or 404 if job does not exist', function () { pm.expect(pm.response.code).to.be.oneOf([200, 404]); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
